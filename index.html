@@ -137,6 +137,8 @@
 
 </body>
 
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
 <script>
 // ─── CAROUSEL ────────────────────────────────────────────────────────────────
 const PROFILES=[
@@ -291,30 +293,24 @@ function showTyping(){
   d.innerHTML='<span class="ai-dots"><span></span><span></span><span></span></span>';
   c.appendChild(d);c.scrollTop=c.scrollHeight;
 }
+// Landing demo AI → backend /ai/demo (stateless, key stays server-side).
 async function sendAI(){
   const inp=document.getElementById('aiIn'),btn=document.getElementById('aiSendBtn');
   const txt=inp.value.trim();if(!txt)return;
   aiMsg('user',txt);inp.value='';btn.disabled=true;showTyping();
   try{
-    const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:300,
-        system:`BookLink AI assistant. Month: May 2026 (month=4). Slots: ${JSON.stringify(slots)}. Reply ONLY valid JSON:
-Add: {"action":"add","date":28,"month":4,"year":2026,"time":"10:00","service":"Math"}
-Remove: {"action":"remove","date":28,"month":4,"year":2026,"time":"10:00"}
-Other: {"action":"none","message":"..."}`,
-        messages:[{role:'user',content:txt}]})});
-    const data=await res.json();
+    const prev=slots.slice();
+    const payload=slots.map(s=>({date:s.date,month:s.month,year:s.year,time:s.time,service:s.service,booked:!!s.booked}));
+    const res=await API.post('/ai/demo',{message:txt,slots:payload});
     const t=document.getElementById('aiTyping');if(t)t.remove();
-    const p=JSON.parse(data.content[0].text.replace(/```json|```/g,'').trim());
-    if(p.action==='add'){
-      slots.push({date:p.date,month:p.month,year:p.year,time:p.time,service:p.service,booked:false});
-      T('dash');S('cal');aiMsg('agent',`Added ${MONTHS[p.month]} ${p.date} at ${p.time} for ${p.service}.`);
-    }else if(p.action==='remove'){
-      const b=slots.length;slots=slots.filter(s=>!(s.date===p.date&&s.month===p.month&&s.time===p.time));
-      T('dash');S('cal');aiMsg('agent',slots.length<b?`Removed that slot.`:`Could not find that slot.`);
-    }else aiMsg('agent',p.message||'Done.');
-  }catch(e){const t=document.getElementById('aiTyping');if(t)t.remove();aiMsg('agent','Something went wrong.');}
+    // rebuild slots from the model's result, restoring student info on still-booked slots
+    slots=(res.slots||[]).map(ns=>{
+      const was=prev.find(p=>p.booked&&p.date===ns.date&&p.month===ns.month&&p.year===ns.year&&p.time===ns.time);
+      return was?Object.assign({},ns,{booked:true,studentName:was.studentName,studentEmail:was.studentEmail,studentNote:was.studentNote}):ns;
+    });
+    T('dash');S('cal');
+    aiMsg('agent',res.message||'Done.');
+  }catch(e){const t=document.getElementById('aiTyping');if(t)t.remove();aiMsg('agent',(e&&e.message)?e.message:'Something went wrong.');}
   btn.disabled=false;
 }
 

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cancel booking — BookLink</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root{ --black:#0a0a0a; --border:#e5e5e5; --gray:#737373; --light:#f7f7f7; --accent:#4f46e5; }
+    body{ background:var(--light); }
+    .hdr{ display:flex; align-items:center; gap:9px; padding:16px 20px; border-bottom:1px solid var(--border); background:#fff; }
+    .logo-dot{ width:13px;height:13px;border-radius:5px;background:var(--black); }
+    .site-name{ font-family:'Syne',sans-serif; font-weight:800; }
+    .wrap{ max-width:480px; margin:0 auto; padding:40px 20px; }
+    .card{ background:#fff; border:1px solid var(--border); border-radius:18px; padding:28px; }
+    h1{ font-family:'Syne',sans-serif; font-size:1.4rem; margin:0 0 14px; }
+    .drow{ display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid #f0f0f0; font-size:.92rem; }
+    .drow .k{ color:var(--gray); }
+    .btn{ background:#b91c1c; color:#fff; border:none; border-radius:10px; padding:12px 20px; font-family:'DM Sans',sans-serif; font-weight:600; cursor:pointer; width:100%; margin-top:18px; }
+    .btn.ghost{ background:#fff; color:var(--black); border:1px solid var(--border); }
+    .muted{ color:var(--gray); font-size:.9rem; }
+    .note{ background:#fef3c7; color:#92400e; border-radius:10px; padding:12px 14px; font-size:.88rem; margin-top:14px; }
+  </style>
+</head>
+<body>
+  <div class="hdr"><span class="logo-dot"></span><a class="site-name" href="index.html" style="text-decoration:none;color:inherit;">BookLink</a></div>
+  <div class="wrap"><div class="card" id="card"><div class="muted">Loading…</div></div></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const $ = (id)=>document.getElementById(id);
+    function esc(s){ return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+    function getToken(){
+      const q = new URLSearchParams(location.search).get("t");
+      if(q) return q;
+      const parts = location.pathname.split("/").filter(Boolean);
+      const i = parts.indexOf("cancel");
+      if(i>=0 && parts[i+1]) return decodeURIComponent(parts[i+1]);
+      const last = parts[parts.length-1];
+      return (last && !last.endsWith(".html")) ? decodeURIComponent(last) : null;
+    }
+    const token = getToken();
+
+    async function load(){
+      if(!token){ $("card").innerHTML = '<h1>Invalid link</h1><p class="muted">This cancellation link is missing its code.</p>'; return; }
+      let info;
+      try { info = await API.get("/cancel/"+encodeURIComponent(token)); }
+      catch(e){ $("card").innerHTML = '<h1>Not found</h1><p class="muted">We couldn\'t find this booking. It may have already been cancelled.</p>'; return; }
+      render(info);
+    }
+
+    function details(info){
+      return `
+        <div class="drow"><span class="k">Name</span><span>${esc((info.studentFirstName||'')+' '+(info.studentLastName||''))}</span></div>
+        <div class="drow"><span class="k">Service</span><span>${esc(info.service||'')}</span></div>
+        <div class="drow"><span class="k">Date</span><span>${MONTHS[info.month]} ${info.date}, ${info.year}</span></div>
+        <div class="drow" style="border:none"><span class="k">Time</span><span>${info.time}</span></div>`;
+    }
+
+    function render(info){
+      if(info.status==='CANCELLED'){
+        $("card").innerHTML = `<h1>Already cancelled</h1>${details(info)}<p class="muted" style="margin-top:14px">This booking has been cancelled.</p>`;
+        return;
+      }
+      if(!info.canCancel){
+        $("card").innerHTML = `<h1>Too close to cancel online</h1>${details(info)}
+          <div class="note">Online cancellation closes ${info.windowHours}h before the start. Please contact the provider directly to cancel.</div>`;
+        return;
+      }
+      $("card").innerHTML = `<h1>Cancel this booking?</h1>${details(info)}
+        <p class="muted" style="margin-top:14px">You can cancel up to ${info.windowHours}h before the start.</p>
+        <div id="err" style="display:none;color:#b91c1c;font-size:.85rem;margin-top:10px"></div>
+        <button class="btn" id="go">Cancel my booking</button>
+        <button class="btn ghost" onclick="location.href='index.html'">Keep it</button>`;
+      $("go").onclick = doCancel;
+    }
+
+    async function doCancel(){
+      const btn=$("go"); btn.disabled=true; btn.textContent="Cancelling…";
+      try {
+        await API.post("/cancel/"+encodeURIComponent(token));
+        $("card").innerHTML = `<h1>Booking cancelled</h1><p class="muted">Your booking has been cancelled and the slot reopened. A confirmation email is on its way.</p>`;
+      } catch(e){
+        const el=$("err"); el.textContent = e.message || "Could not cancel."; el.style.display="block";
+        btn.disabled=false; btn.textContent="Cancel my booking";
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
