@@ -1,0 +1,7 @@
+{
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/cancel/:token", "destination": "/cancel.html" },
+    { "source": "/:username", "destination": "/provider.html" }
+  ]
+}
