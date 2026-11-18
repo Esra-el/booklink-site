@@ -9,7 +9,6 @@
 </head>
 <body>
 
-  <!-- HEADER -->
   <header class="header">
     <div class="logo-area">
       <span class="logo-dot"></span>
@@ -17,51 +16,80 @@
     </div>
   </header>
 
-  <!-- FORM PAGE: centered on screen -->
   <div class="form-page">
     <div class="form-box">
-
       <h2>Create your account</h2>
       <p class="subtitle">Start accepting bookings in minutes.</p>
 
-      <!-- Each form-group = one field (label + input) -->
       <div class="form-group">
-        <label>Full Name</label>
-        <input type="text" placeholder="Sara Johnson">
-        <!-- type="text" = normal text input -->
+        <label>Full name</label>
+        <input type="text" id="su-name" placeholder="Sara Johnson">
       </div>
 
       <div class="form-group">
         <label>Email</label>
-        <input type="email" placeholder="sara@email.com">
-        <!-- type="email" = validates it's a real email format -->
+        <input type="email" id="su-email" placeholder="sara@email.com">
       </div>
 
       <div class="form-group">
         <label>Password</label>
-        <input type="password" placeholder="Min. 8 characters">
-        <!-- type="password" = hides the text as dots -->
+        <input type="password" id="su-password" placeholder="Min. 6 characters">
+      </div>
+
+      <div class="form-group">
+        <label>Your title / role</label>
+        <input type="text" id="su-role" placeholder="e.g. Math &amp; Physics Tutor">
+      </div>
+
+      <div class="form-group">
+        <label>Short bio</label>
+        <input type="text" id="su-bio" placeholder="One line about what you offer">
       </div>
 
       <div class="form-group">
         <label>Your BookLink username</label>
-        <input type="text" placeholder="sara">
-        <!-- This becomes their link: booklink.com/sara -->
-        <small style="color:#6b7280; font-size:0.8rem;">Your link will be: booklink.com/<strong>sara</strong></small>
+        <input type="text" id="su-username" placeholder="sara">
+        <small style="color:#6b7280; font-size:0.8rem;">Your link will be: <span id="su-linkpreview">booklink/<strong>sara</strong></span></small>
       </div>
 
-      <!-- Submit button — type="button" for now, later we connect to backend -->
-      <button class="btn-full" type="button" onclick="window.location.href='check-inbox.html'">
-        Create Account
-      </button>
-      <!-- onclick = when clicked, go to check-inbox page -->
+      <div id="su-error" style="display:none;color:#b91c1c;font-size:0.85rem;margin-bottom:12px;"></div>
 
-      <p class="form-footer">
-        Already have an account? <a href="login.html">Log in</a>
-      </p>
+      <button class="btn-full" type="button" id="su-btn" onclick="signup()">Create account</button>
 
+      <p class="form-footer">Already have an account? <a href="login.html">Log in</a></p>
     </div>
   </div>
 
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    $("su-username").addEventListener("input", (e) => {
+      const u = e.target.value.trim().toLowerCase() || "sara";
+      $("su-linkpreview").innerHTML = "booklink/<strong>" + u + "</strong>";
+    });
+    function showError(msg) {
+      const el = $("su-error"); el.textContent = msg; el.style.display = "block";
+    }
+    async function signup() {
+      $("su-error").style.display = "none";
+      const btn = $("su-btn"); btn.disabled = true; btn.textContent = "Creating…";
+      try {
+        const res = await API.post("/auth/register", {
+          name: $("su-name").value.trim(),
+          email: $("su-email").value.trim(),
+          password: $("su-password").value,
+          username: $("su-username").value.trim().toLowerCase(),
+          role: $("su-role").value.trim(),
+          bio: $("su-bio").value.trim()
+        });
+        API.token.set(res.token);
+        location.href = "dashboard.html";
+      } catch (e) {
+        showError(e.message || "Could not create account.");
+        btn.disabled = false; btn.textContent = "Create account";
+      }
+    }
+  </script>
 </body>
 </html>
