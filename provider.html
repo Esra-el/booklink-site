@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Book — BookLink</title>
+  <link rel="stylesheet" href="style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root{ --black:#0a0a0a; --border:#e5e5e5; --gray:#737373; --light:#f7f7f7; --accent:#4f46e5; --green:#22c55e; --green-bg:#dcfce7; --green-tx:#166534; }
+    body{ background:var(--light); }
+    .hdr{ display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); background:#fff; }
+    .hdr .logo-area{ display:flex; align-items:center; gap:9px; }
+    .logo-dot{ width:13px;height:13px;border-radius:5px;background:var(--black); }
+    .site-name{ font-family:'Syne',sans-serif; font-weight:800; }
+    .cta{ background:var(--black); color:#fff; text-decoration:none; padding:8px 15px; border-radius:9px; font-size:.85rem; font-weight:600; }
+    .wrap{ max-width:620px; margin:0 auto; padding:26px 20px 70px; }
+    .card{ background:#fff; border:1px solid var(--border); border-radius:18px; padding:24px; margin-bottom:18px; }
+    .prof{ display:flex; gap:18px; align-items:center; }
+    .avatar{ width:80px;height:80px;border-radius:50%; background:var(--accent); color:#fff; display:flex;align-items:center;justify-content:center; font-weight:800; font-size:1.5rem; overflow:hidden; flex-shrink:0; }
+    .avatar img{ width:100%;height:100%;object-fit:cover; }
+    .prof h1{ font-family:'Syne',sans-serif; font-size:1.4rem; margin:0; }
+    .prof .role{ color:var(--accent); font-weight:600; margin:3px 0; }
+    .prof .bio{ color:#444; font-size:.9rem; }
+    .cal-hd{ display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+    .cal-hd button{ border:1px solid var(--border); background:#fff; border-radius:8px; width:34px;height:34px; cursor:pointer; font-size:1.1rem; }
+    .cal-title{ font-weight:700; }
+    .grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+    .dn{ text-align:center; font-size:.72rem; color:var(--gray); font-weight:600; padding-bottom:4px; }
+    .cell{ aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:10px; font-size:.9rem; color:#ccc; }
+    .cell.has{ background:var(--green-bg); color:var(--green-tx); font-weight:700; cursor:pointer; }
+    .cell.has:hover{ outline:2px solid var(--green); }
+    .legend{ display:flex; gap:14px; margin-top:14px; font-size:.8rem; color:var(--gray); align-items:center; }
+    .dot{ width:10px;height:10px;border-radius:50%; display:inline-block; margin-right:5px; background:var(--green); }
+    .slot{ display:flex; align-items:center; justify-content:space-between; border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:10px; }
+    .slot .t{ font-weight:700; }
+    .slot .s{ color:var(--gray); font-size:.85rem; }
+    .btn{ background:var(--black); color:#fff; border:none; border-radius:9px; padding:9px 18px; font-family:'DM Sans',sans-serif; font-weight:600; cursor:pointer; }
+    .btn.ghost{ background:#fff; color:var(--black); border:1px solid var(--border); }
+    .back{ background:none; border:none; color:var(--accent); font-weight:600; cursor:pointer; padding:0; margin-bottom:12px; font-size:.9rem; }
+    .fg{ display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+    .fg label{ font-size:.8rem; color:var(--gray); font-weight:600; }
+    .fg input, .fg textarea{ padding:11px 13px; border:1px solid var(--border); border-radius:10px; font-family:'DM Sans',sans-serif; font-size:.92rem; }
+    .pill{ background:var(--light); border-radius:10px; padding:10px 14px; font-weight:600; font-size:.9rem; margin-bottom:16px; }
+    .center{ text-align:center; padding:20px 0; }
+    .ok{ width:64px;height:64px;border-radius:50%; background:var(--green-bg); color:var(--green-tx); display:flex;align-items:center;justify-content:center; font-size:2rem; margin:0 auto 14px; }
+    .muted{ color:var(--gray); }
+  </style>
+</head>
+<body>
+  <div class="hdr">
+    <div class="logo-area"><span class="logo-dot"></span><a class="site-name" href="index.html" style="text-decoration:none;color:inherit;">BookLink</a></div>
+    <a class="cta" href="signup.html">Create your own page →</a>
+  </div>
+
+  <div class="wrap" id="wrap">
+    <div class="card"><div class="muted">Loading…</div></div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script>
+    const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const $ = (id)=>document.getElementById(id);
+    function esc(s){ return (s==null?"":String(s)).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+    function initials(name){ return (name||"?").split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2); }
+
+    function getUsername(){
+      const q = new URLSearchParams(location.search).get("u");
+      if (q) return q;
+      const parts = location.pathname.split("/").filter(Boolean);
+      const last = parts[parts.length-1];
+      if (!last || last.endsWith(".html")) return null;
+      return decodeURIComponent(last);
+    }
+
+    const username = getUsername();
+    let provider = null, slots = [], calYear, calMonth;
+
+    async function init(){
+      if(!username){ $("wrap").innerHTML = card("This booking link is missing a username."); return; }
+      try {
+        provider = await API.get("/provider/"+encodeURIComponent(username));
+        slots = await API.get("/provider/"+encodeURIComponent(username)+"/slots");
+      } catch(e){
+        $("wrap").innerHTML = card("Sorry — we couldn't find <strong>"+esc(username)+"</strong>. The link may be wrong.");
+        return;
+      }
+      const upcoming = slots.slice().sort(cmp)[0];
+      const now = new Date();
+      calYear = upcoming ? upcoming.year : now.getFullYear();
+      calMonth = upcoming ? upcoming.month : now.getMonth();
+      renderCalendar();
+    }
+    function card(html){ return '<div class="card">'+html+'</div>'; }
+    function cmp(a,b){ return (a.year-b.year)||(a.month-b.month)||(a.date-b.date)||a.time.localeCompare(b.time); }
+
+    function profileCard(){
+      const av = provider.hasPhoto
+        ? `<div class="avatar"><img src="${API.photoUrl(username)}" onerror="this.parentElement.textContent='${initials(provider.name)}'"></div>`
+        : `<div class="avatar">${initials(provider.name)}</div>`;
+      return `<div class="card"><div class="prof">${av}<div>
+        <h1>${esc(provider.name||username)}</h1>
+        <div class="role">${esc(provider.role||'')}</div>
+        <div class="bio">${esc(provider.bio||'')}</div></div></div></div>`;
+    }
+
+    function renderCalendar(){
+      const dim = new Date(calYear, calMonth+1, 0).getDate();
+      const fd = new Date(calYear, calMonth, 1).getDay();
+      const start = fd===0?6:fd-1;
+      const dayHas = {};
+      slots.forEach(s=>{ if(s.year===calYear && s.month===calMonth) dayHas[s.date]=true; });
+      let grid = '<div class="grid">';
+      ['M','T','W','T','F','S','S'].forEach(d=>grid+=`<div class="dn">${d}</div>`);
+      for(let i=0;i<start;i++) grid+='<div class="cell"></div>';
+      for(let d=1; d<=dim; d++){
+        const has = dayHas[d];
+        grid += `<div class="cell ${has?'has':''}" ${has?`onclick="showDay(${d})"`:''}>${d}</div>`;
+      }
+      grid += '</div>';
+      $("wrap").innerHTML = profileCard() + `<div class="card">
+        <div class="cal-hd"><button onclick="moveMonth(-1)">‹</button><span class="cal-title">${MONTHS[calMonth]} ${calYear}</span><button onclick="moveMonth(1)">›</button></div>
+        ${grid}
+        <div class="legend"><span><span class="dot"></span>Available — tap a green day</span></div>
+      </div>`;
+    }
+    window.moveMonth = (d)=>{ calMonth+=d; if(calMonth<0){calMonth=11;calYear--;} if(calMonth>11){calMonth=0;calYear++;} renderCalendar(); };
+
+    window.showDay = (day)=>{
+      const list = slots.filter(s=>s.year===calYear && s.month===calMonth && s.date===day).sort(cmp);
+      let h = `<button class="back" onclick="renderCalendar()">‹ Back to calendar</button>`;
+      h += profileCard();
+      h += `<div class="card"><h2 style="font-family:'Syne';margin:0 0 14px">${MONTHS[calMonth]} ${day}, ${calYear}</h2>`;
+      if(!list.length){ h += '<div class="muted">No open slots that day.</div>'; }
+      list.forEach(s=>{ h += `<div class="slot"><div><div class="t">${s.time}</div><div class="s">${esc(s.service||'')}</div></div><button class="btn" onclick='showForm(${s.id})'>Book</button></div>`; });
+      h += `</div>`;
+      $("wrap").innerHTML = h;
+    };
+    window.renderCalendar = renderCalendar;
+
+    window.showForm = (slotId)=>{
+      const s = slots.find(x=>x.id===slotId); if(!s) return;
+      $("wrap").innerHTML = profileCard() + `
+        <button class="back" onclick="showDay(${s.date})">‹ Back</button>
+        <div class="card">
+          <div class="pill">${MONTHS[s.month]} ${s.date}, ${s.year} at ${s.time} · ${esc(s.service||'')}</div>
+          <div class="fg"><label>First name</label><input id="bf-first" placeholder="Ahmed"></div>
+          <div class="fg"><label>Last name</label><input id="bf-last" placeholder="Benali"></div>
+          <div class="fg"><label>Email</label><input id="bf-email" type="email" placeholder="you@email.com"></div>
+          <div class="fg"><label>Notes (optional)</label><textarea id="bf-note" rows="2" placeholder="Anything to cover?"></textarea></div>
+          <div id="bf-err" style="display:none;color:#b91c1c;font-size:.85rem;margin-bottom:12px;"></div>
+          <button class="btn" id="bf-confirm" style="width:100%" onclick="confirmBooking(${s.id})">Confirm booking</button>
+        </div>`;
+    };
+
+    window.confirmBooking = async (slotId)=>{
+      const first=$("bf-first").value.trim(), last=$("bf-last").value.trim(), email=$("bf-email").value.trim();
+      const err=$("bf-err");
+      if(!first||!email){ err.textContent="Please enter your first name and email."; err.style.display="block"; return; }
+      const btn=$("bf-confirm"); btn.disabled=true; btn.textContent="Booking…";
+      try {
+        await API.post("/bookings", { slotId, studentFirstName:first, studentLastName:last, studentEmail:email, note:$("bf-note").value.trim() });
+        const s = slots.find(x=>x.id===slotId);
+        slots = slots.filter(x=>x.id!==slotId);
+        $("wrap").innerHTML = profileCard() + `<div class="card center">
+          <div class="ok">✓</div>
+          <h2 style="font-family:'Syne';margin:0 0 8px">You're booked!</h2>
+          <p class="muted">${MONTHS[s.month]} ${s.date}, ${s.year} at ${s.time}<br>${esc(s.service||'')}</p>
+          <p class="muted" style="margin-top:12px">A confirmation email is on its way to<br><strong>${esc(email)}</strong></p>
+          <button class="btn ghost" style="margin-top:16px" onclick="renderCalendar()">Book another</button>
+        </div>`;
+      } catch(e){
+        err.textContent = e.message || "Could not book — the slot may have just been taken.";
+        err.style.display="block"; btn.disabled=false; btn.textContent="Confirm booking";
+      }
+    };
+
+    init();
+  </script>
+</body>
+</html>
